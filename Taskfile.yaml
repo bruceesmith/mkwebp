@@ -1,0 +1,43 @@
+version: "3"
+
+tasks:
+  audit:
+    desc: "Run quality control checks"
+    deps: [test, generate]
+    cmds:
+      - go mod tidy -diff
+      - go mod verify
+      - test -z "$(gofmt -l .)"
+      - go vet ./...
+      - go fix -diff ./...
+      - go tool -modfile=tools/go.mod deadcode -test ./...
+      - go tool -modfile=tools/go.mod govulncheck ./...
+      - go tool -modfile=tools/go.mod scc
+      - golangci-lint run
+
+  build:
+    desc: "Build the application"
+    deps: [test, generate]
+    cmds:
+      - go build -a -tags osusergo,netgo -ldflags "-s -w -extldflags '-static'" mkwebp.go
+
+  deps:
+    desc: "Update dependencies"
+    cmds:
+      - go get -u ./...
+      - go mod tidy
+
+  generate:
+    desc: "Run code generation"
+    cmds:
+      - go generate ./...
+
+  gosec:
+    desc: "Run security static analysis on the module using go tool"
+    cmds:
+      - go tool -modfile=tools/go.mod gosec ./...
+
+  test:
+    desc: "Run the test suite"
+    cmds:
+      - go test -race -cover ./...
